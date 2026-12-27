@@ -23,8 +23,8 @@ const firebaseConfig = {
 const firebaseApp = initializeApp(firebaseConfig);
 const auth = getAuth(firebaseApp);
 
-const API_URL = "http://localhost:5000/api";
-const SOCKET_URL = "http://localhost:5000";
+const API_URL = "https://taskflow-4uu7.onrender.com/api";
+const SOCKET_URL = "https://taskflow-4uu7.onrender.com";
 const OFFLINE_QUEUE_KEY = "taskflow_offline_queue";
 
 const DEFAULT_CATEGORIES = [
@@ -1128,7 +1128,7 @@ function renderAll() {
     categoryActions.classList.add("hidden");
   }
 
-  // Scope tasks by view
+// Scope tasks by view
   let scopedTasks = [...tasksState];
   if (currentView === "today") {
     scopedTasks = scopedTasks.filter((t) => t.dueDate === today);
