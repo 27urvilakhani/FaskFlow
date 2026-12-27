@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow — Smart Productivity Workspace</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://taskflow-api.onrender.com/socket.io/socket.io.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <script src="http://localhost:5000/socket.io/socket.io.js"></script>
+  <style>
+    /* Clean custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 antialiased overflow-x-hidden transition-colors duration-200">
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- AUTH SECTION (Full-screen centered) -->
+  <section id="auth-section" class="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 bg-slate-100 dark:bg-zinc-950">
+    <div class="w-full max-w-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-7 shadow-xl">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-600/30 text-lg">
+          T
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">TaskFlow</h1>
+          <p class="text-xs text-slate-500 dark:text-zinc-400">Your personal productivity workspace</p>
+        </div>
+      </div>
+
+      <p id="auth-error" class="hidden text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 px-3.5 py-2.5 rounded-xl mb-4"></p>
+      <p id="auth-success" class="hidden text-sm text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-3.5 py-2.5 rounded-xl mb-4"></p>
+
+      <!-- Tabs -->
+      <div id="auth-tabs" class="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-zinc-950 rounded-xl border border-slate-200 dark:border-zinc-800 mb-5">
+        <button id="show-login-btn" type="button" class="py-2 text-sm font-medium rounded-lg bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-sm transition">Sign In</button>
+        <button id="show-register-btn" type="button" class="py-2 text-sm font-medium rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="flex flex-col gap-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1.5">Email <span class="text-red-500">*</span></label>
+          <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email" required
+            class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1.5">
+            <label class="text-xs font-medium text-slate-600 dark:text-zinc-400">Password <span class="text-red-500">*</span></label>
+            <button type="button" id="forgot-link" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">Forgot password?</button>
+          </div>
+          <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" required
+            class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <button type="submit" id="login-submit-btn" class="w-full mt-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl transition shadow-sm">
+          Sign In
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="hidden flex flex-col gap-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1.5">Full Name <span class="text-red-500">*</span></label>
+          <input type="text" id="register-name" placeholder="Alex Rivera" autocomplete="name" required
+            class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1.5">Email <span class="text-red-500">*</span></label>
+          <input type="email" id="register-email" placeholder="you@example.com" autocomplete="email" required
+            class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1.5">Password (min 6 chars) <span class="text-red-500">*</span></label>
+          <input type="password" id="register-password" placeholder="••••••••" autocomplete="new-password" minlength="6" required
+            class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <button type="submit" id="register-submit-btn" class="w-full mt-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl transition shadow-sm">
+          Create Account & Send Verification Email
+        </button>
+      </form>
+
+      <!-- Verify Email Notice -->
+      <div id="verify-form" class="hidden flex flex-col gap-3.5">
+        <div class="p-4 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-700 dark:text-zinc-300 space-y-2">
+          <p class="font-semibold text-slate-900 dark:text-white">Verify your email address</p>
+          <p>We sent a verification link to <strong id="verify-email-label" class="text-indigo-600 dark:text-indigo-400"></strong>.</p>
+          <p class="text-xs text-slate-500 dark:text-zinc-400">Open your inbox (or spam folder), click the link, then press the button below.</p>
+        </div>
+        <button type="button" id="check-verified-btn" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl transition">
+          I've Verified — Continue
+        </button>
+        <div class="flex justify-between text-xs pt-1">
+          <button type="button" id="resend-otp-btn" class="text-indigo-600 dark:text-indigo-400 hover:underline">Resend verification email</button>
+          <button type="button" id="back-to-login-1" class="text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200">Back to Sign In</button>
+        </div>
+      </div>
+
+      <!-- Forgot Password Form -->
+      <form id="forgot-form" class="hidden flex flex-col gap-3.5">
+        <p class="text-sm text-slate-600 dark:text-zinc-300">Enter your email to receive a password reset link.</p>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1.5">Email <span class="text-red-500">*</span></label>
+          <input type="email" id="forgot-email" placeholder="you@example.com" autocomplete="email" required
+            class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <button type="submit" id="forgot-submit-btn" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl transition">
+          Send Password Reset Link
+        </button>
+        <button type="button" id="back-to-login-2" class="text-xs text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 text-center">Back to Sign In</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- MAIN FULL-VIEWPORT APP SHELL -->
+  <div id="app-section" class="hidden h-screen w-screen flex overflow-hidden bg-slate-50 dark:bg-zinc-950">
+
+    <!-- MOBILE DRAWER BACKDROP -->
+    <div id="sidebar-backdrop" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-30 lg:hidden"></div>
+
+    <!-- PERSISTENT LEFT SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white dark:bg-zinc-900 border-r border-slate-200 dark:border-zinc-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+      <!-- Brand -->
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-md shadow-indigo-600/20">
+            T
+          </div>
+          <span class="text-base font-bold tracking-tight text-slate-900 dark:text-white">TaskFlow</span>
+        </div>
+        <button id="close-sidebar-btn" type="button" aria-label="Close sidebar" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800">
+          ✕
+        </button>
+      </div>
+
+      <!-- Scrollable Nav Area -->
+      <nav class="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-6">
+        <!-- Workspace -->
+        <div>
+          <p class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Workspace</p>
+          <ul class="flex flex-col gap-1">
+            <li>
+              <button type="button" data-view="dashboard" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition">
+                <span>🏠</span>
+                <span class="flex-1 text-left">Dashboard</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-view="all" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition">
+                <span>📋</span>
+                <span class="flex-1 text-left">All Tasks</span>
+                <span id="nav-count-all" class="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">0</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-view="today" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition">
+                <span>📅</span>
+                <span class="flex-1 text-left">Today</span>
+                <span id="nav-count-today" class="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">0</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-view="completed" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition">
+                <span>✅</span>
+                <span class="flex-1 text-left">Completed</span>
+                <span id="nav-count-completed" class="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">0</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-view="analytics" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition">
+                <span>📊</span>
+                <span class="flex-1 text-left">Analytics</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <!-- My Categories -->
+        <div>
+          <div class="flex items-center justify-between px-3 mb-2">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">My Categories</p>
+            <button type="button" id="open-category-modal-btn" title="Create new category"
+              class="w-6 h-6 rounded-md flex items-center justify-center text-sm font-bold text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:text-zinc-400 dark:hover:text-indigo-400 dark:hover:bg-zinc-800 transition">
+              +
+            </button>
+          </div>
+          <ul id="sidebar-categories" class="flex flex-col gap-1"></ul>
+        </div>
+      </nav>
+
+      <!-- Profile Area + Account Menu -->
+      <div class="relative p-3 border-t border-slate-200 dark:border-zinc-800 shrink-0">
+        <!-- Dropdown Menu (opens upward) -->
+        <div id="account-menu" class="hidden absolute bottom-full left-3 right-3 mb-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-2xl py-1.5 z-50">
+          <button type="button" data-view="profile" class="account-menu-item w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+            <span>👤</span> My Profile
+          </button>
+          <button type="button" data-view="profile" class="account-menu-item w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+            <span>✏️</span> Edit Profile
+          </button>
+          <button type="button" data-view="appearance" class="account-menu-item w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+            <span>🎨</span> Appearance
+          </button>
+          <button type="button" data-view="analytics" class="account-menu-item w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+            <span>📊</span> Productivity Analytics
+          </button>
+          <button type="button" data-view="about" class="account-menu-item w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+            <span>❓</span> Help & About
+          </button>
+          <div class="my-1 border-t border-slate-200 dark:border-zinc-800"></div>
+          <button type="button" id="logout-btn" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition">
+            <span>🚪</span> Log Out
+          </button>
+        </div>
+
+        <button type="button" id="profile-menu-btn" class="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+          <div id="sidebar-avatar" class="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center text-sm font-bold shrink-0 overflow-hidden">
+            U
+          </div>
+          <div class="flex-1 min-w-0 text-left">
+            <p id="user-name" class="text-sm font-semibold text-slate-900 dark:text-white truncate">User</p>
+            <p id="user-email-small" class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">account</p>
+          </div>
+          <span class="text-xs text-slate-400">⋮</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+    <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+      <!-- Top Bar -->
+      <header class="h-16 px-4 sm:px-6 lg:px-8 border-b border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md flex items-center justify-between gap-4 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="open-sidebar-btn" type="button" aria-label="Open menu" class="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 id="page-title" class="text-lg font-bold text-slate-900 dark:text-white truncate">Dashboard</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div id="sync-status" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-600 dark:text-zinc-300">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="sync-text">Live Sync</span>
+          </div>
+          <button type="button" id="theme-quick-toggle" title="Switch theme"
+            class="p-2 rounded-lg bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700 transition text-sm">
+            🌙
+          </button>
+          <button type="button" id="open-task-modal-btn"
+            class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-medium rounded-lg transition shadow-sm flex items-center gap-1.5">
+            <span>+</span>
+            <span class="hidden sm:inline">Add Task</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- SCROLLABLE MAIN CONTENT -->
+      <main class="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="max-w-5xl mx-auto">
+
+          <!-- VIEW: TASKS (Dashboard / All / Today / Completed / Category) -->
+          <div id="view-tasks" class="flex flex-col gap-6">
+            <!-- Greeting / Category Header -->
+            <div id="hero-banner" class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <h2 id="hero-greeting" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Good afternoon!</h2>
+                <p id="hero-subtitle" class="text-sm text-slate-500 dark:text-zinc-400 mt-1">Let's organize your day and get things done.</p>
+              </div>
+              <div id="category-actions" class="hidden flex items-center gap-2">
+                <button type="button" id="edit-current-cat-btn" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+                  Edit Category
+                </button>
+                <button type="button" id="delete-current-cat-btn" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 transition">
+                  Delete
+                </button>
+              </div>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+                <p class="text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wider">Total Tasks</p>
+                <p id="totaltasks" class="text-3xl font-bold text-slate-900 dark:text-white mt-2">0</p>
+              </div>
+              <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+                <p class="text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wider">Completed</p>
+                <p id="completedtasks" class="text-3xl font-bold text-emerald-600 dark:text-emerald-400 mt-2">0</p>
+              </div>
+              <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+                <p class="text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wider">Remaining</p>
+                <p id="remainingtasks" class="text-3xl font-bold text-amber-600 dark:text-amber-400 mt-2">0</p>
+              </div>
+            </div>
+
+            <!-- Progress Bar Card -->
+            <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+              <div class="flex justify-between items-center text-sm mb-2">
+                <span class="font-medium text-slate-700 dark:text-zinc-200">Completion Progress</span>
+                <span id="progress-label" class="font-bold text-indigo-600 dark:text-indigo-400">0%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 dark:bg-zinc-950 rounded-full overflow-hidden border border-slate-200 dark:border-zinc-800">
+                <div id="progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Search, Sort & Filters -->
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div class="relative flex-1">
+                <input type="text" id="searchinput" placeholder="Search tasks or notes..."
+                  class="w-full pl-3.5 pr-9 py-2.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-indigo-500" />
+                <button type="button" id="clear-search-btn" title="Clear search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 text-xs">✕</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="sortselect" class="px-3 py-2.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-medium text-slate-700 dark:text-zinc-300 focus:outline-none focus:border-indigo-500">
+                  <option value="newest">Sort: Newest</option>
+                  <option value="priority">Sort: Priority</option>
+                  <option value="due">Sort: Due Date</option>
+                </select>
+                <div class="flex items-center gap-1 p-1 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs">
+                  <button type="button" data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg font-medium transition">All</button>
+                  <button type="button" data-filter="active" class="filter-btn px-3 py-1.5 rounded-lg font-medium transition">Active</button>
+                  <button type="button" data-filter="completed" class="filter-btn px-3 py-1.5 rounded-lg font-medium transition">Done</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Task List -->
+            <ul id="tasklist" class="flex flex-col gap-3"></ul>
+            <div id="empty-state" class="hidden text-center py-14 px-4 bg-white dark:bg-zinc-900 border border-dashed border-slate-300 dark:border-zinc-800 rounded-2xl">
+              <p class="text-3xl mb-2">✨</p>
+              <p id="empty-title" class="text-sm font-semibold text-slate-700 dark:text-zinc-200">No tasks found</p>
+              <p id="empty-subtitle" class="text-xs text-slate-500 dark:text-zinc-400 mt-1 mb-4">Click "Add Task" to create your first item.</p>
+              <button type="button" id="empty-add-btn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg transition">
+                + Add Task
+              </button>
+            </div>
+          </div>
+
+          <!-- VIEW: PRODUCTIVITY ANALYTICS -->
+          <div id="view-analytics" class="hidden flex flex-col gap-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-2xl font-bold text-slate-900 dark:text-white">Productivity Analytics</h2>
+                <p class="text-sm text-slate-500 dark:text-zinc-400">Real-time insights calculated from your actual task activity.</p>
+              </div>
+              <select id="analytics-range" class="px-3.5 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-medium text-slate-700 dark:text-zinc-200">
+                <option value="7">Last 7 days</option>
+                <option value="30">Last 30 days</option>
+                <option value="90">Last 3 months</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5">
+                <p class="text-xs text-slate-500 dark:text-zinc-400">Created in Period</p>
+                <p id="ana-created" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">0</p>
+              </div>
+              <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5">
+                <p class="text-xs text-slate-500 dark:text-zinc-400">Completed in Period</p>
+                <p id="ana-completed" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">0</p>
+              </div>
+              <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5">
+                <p class="text-xs text-slate-500 dark:text-zinc-400">Completion Rate</p>
+                <p id="ana-rate" class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">0%</p>
+              </div>
+              <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5">
+                <p class="text-xs text-slate-500 dark:text-zinc-400">Most Productive Day</p>
+                <p id="ana-best-day" class="text-lg font-bold text-amber-600 dark:text-amber-400 mt-1 truncate">—</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <!-- Weekly Bar Chart -->
+              <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5">
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-4">Weekly Completions (Last 7 Days)</h3>
+                <div id="ana-weekly-chart" class="h-48 flex items-end justify-between gap-2 pt-4"></div>
+              </div>
+
+              <!-- Category Breakdown -->
+              <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5">
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-4">Category Breakdown</h3>
+                <div id="ana-category-list" class="flex flex-col gap-3"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEW: PROFILE -->
+          <div id="view-profile" class="hidden flex flex-col gap-6 max-w-2xl">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 dark:text-white">My Profile</h2>
+              <p class="text-sm text-slate-500 dark:text-zinc-400">Manage your display name and built-in avatar.</p>
+            </div>
+
+            <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 flex flex-col gap-5">
+              <div class="flex items-center gap-4">
+                <div id="profile-avatar-preview" class="w-16 h-16 rounded-full bg-indigo-600 text-white flex items-center justify-center text-2xl font-bold shrink-0">U</div>
+                <div>
+                  <p id="profile-name-display" class="text-lg font-bold text-slate-900 dark:text-white">User</p>
+                  <p id="profile-email-display" class="text-sm text-slate-500 dark:text-zinc-400"></p>
+                  <span class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">✓ Verified Email</span>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1.5">Display Name</label>
+                <input type="text" id="profile-name-input" maxlength="60"
+                  class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-2">Choose Built-in Avatar</label>
+                <div id="avatar-picker" class="grid grid-cols-4 sm:grid-cols-6 gap-3"></div>
+              </div>
+
+              <div class="flex justify-end">
+                <button type="button" id="save-profile-btn" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl transition">
+                  Save Profile
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEW: APPEARANCE -->
+          <div id="view-appearance" class="hidden flex flex-col gap-6 max-w-2xl">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 dark:text-white">Appearance</h2>
+              <p class="text-sm text-slate-500 dark:text-zinc-400">Choose how TaskFlow looks. Your choice is saved to your account.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <button type="button" data-theme="light" class="theme-option-btn p-5 rounded-2xl border-2 text-left bg-white text-slate-900 border-slate-200 hover:border-indigo-500 transition">
+                <p class="text-2xl mb-2">☀️</p>
+                <p class="text-sm font-semibold">Light</p>
+                <p class="text-xs text-slate-500 mt-0.5">Bright & crisp</p>
+              </button>
+              <button type="button" data-theme="dark" class="theme-option-btn p-5 rounded-2xl border-2 text-left bg-zinc-900 text-white border-zinc-800 hover:border-indigo-500 transition">
+                <p class="text-2xl mb-2">🌙</p>
+                <p class="text-sm font-semibold">Dark</p>
+                <p class="text-xs text-zinc-400 mt-0.5">Easy on the eyes</p>
+              </button>
+              <button type="button" data-theme="system" class="theme-option-btn p-5 rounded-2xl border-2 text-left bg-slate-100 dark:bg-zinc-900 text-slate-900 dark:text-white border-slate-200 dark:border-zinc-800 hover:border-indigo-500 transition">
+                <p class="text-2xl mb-2">💻</p>
+                <p class="text-sm font-semibold">System</p>
+                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">Match device</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- VIEW: HELP & ABOUT -->
+          <div id="view-about" class="hidden flex flex-col gap-4 max-w-2xl">
+            <h2 class="text-2xl font-bold text-slate-900 dark:text-white">Help & About</h2>
+            <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 text-sm text-slate-600 dark:text-zinc-300 space-y-3">
+              <p><strong class="text-slate-900 dark:text-white">TaskFlow</strong> is a real-time, multi-user personal task-management and productivity platform.</p>
+              <p>Built with Node.js, Express, MongoDB, Socket.io, Firebase Auth, and Tailwind CSS.</p>
+              <p class="text-xs text-slate-500 dark:text-zinc-400 pt-2 border-t border-slate-200 dark:border-zinc-800">Tip: Press <strong>+</strong> next to My Categories to organize your life into custom spaces like Gym, College, or Work.</p>
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT TASK -->
+  <div id="task-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="task-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Add New Task</h3>
+        <button type="button" id="close-task-modal-btn" class="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200">✕</button>
+      </div>
+      <form id="task-form" class="flex flex-col gap-3.5">
+        <input type="hidden" id="task-edit-id" />
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">Task Title <span class="text-red-500">*</span></label>
+          <input type="text" id="taskinput" maxlength="200" required placeholder="What needs to be done?"
+            class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">Notes / Description</label>
+          <textarea id="taskdesc" rows="2" placeholder="Optional details..."
+            class="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 resize-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">Category</label>
+            <select id="taskcategory" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs text-slate-900 dark:text-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">Priority</label>
+            <select id="taskpriority" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs text-slate-900 dark:text-white">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">Due Date</label>
+          <input type="date" id="taskdue" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs text-slate-900 dark:text-white" />
+        </div>
+        <div class="flex justify-end gap-2 mt-2">
+          <button type="button" id="cancel-task-modal-btn" class="px-4 py-2 text-xs font-medium rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700">Cancel</button>
+          <button type="submit" id="save-task-btn" class="px-5 py-2 text-xs font-medium rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE / EDIT CATEGORY -->
+  <div id="category-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="cat-modal-title" class="text-base font-bold text-slate-900 dark:text-white">New Category</h3>
+        <button type="button" id="close-cat-modal-btn" class="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200">✕</button>
+      </div>
+      <form id="category-form" class="flex flex-col gap-4">
+        <input type="hidden" id="cat-edit-id" />
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">Category Name <span class="text-red-500">*</span></label>
+          <input type="text" id="cat-name-input" maxlength="30" required placeholder="e.g. Gym, College, Projects"
+            class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1.5">Icon</label>
+          <div id="cat-icon-picker" class="grid grid-cols-6 gap-2"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1.5">Color</label>
+          <div id="cat-color-picker" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="flex justify-end gap-2 mt-1">
+          <button type="button" id="cancel-cat-modal-btn" class="px-4 py-2 text-xs font-medium rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">Cancel</button>
+          <button type="submit" id="save-cat-btn" class="px-5 py-2 text-xs font-medium rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRM DELETE -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 shadow-2xl">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900 dark:text-white">Confirm Action</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 dark:text-zinc-300 mt-2"></p>
+      <div class="flex justify-end gap-2 mt-5">
+        <button type="button" id="confirm-cancel-btn" class="px-4 py-2 text-xs font-medium rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">Cancel</button>
+        <button type="button" id="confirm-ok-btn" class="px-4 py-2 text-xs font-medium rounded-xl bg-red-600 hover:bg-red-500 text-white">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>
